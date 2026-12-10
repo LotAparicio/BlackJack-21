@@ -63,6 +63,17 @@ function saveAvisos(list) {
 
 let avisos = loadAvisos();
 
+// Rol de la sesión simulada (H2): solo Difusión puede aprobar o rechazar (RN-01).
+const SESION = window.SESION || {};
+const ES_DIFUSION = SESION.rol === "Difusión";
+
+function formatoFechaLocal(fecha) {
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, "0");
+  const d = String(fecha.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function calcAnticipacionDias(fechaStr) {
   if (!fechaStr) return null;
   const hoy = new Date();
@@ -77,6 +88,7 @@ function actualizarAlertaYVistaPrevia() {
   const tipo = document.getElementById("tipo-aviso").value;
   const titulo = document.getElementById("titulo-aviso").value.trim();
   const fecha = document.getElementById("fecha-evento").value;
+  const hora = document.getElementById("hora-publicacion").value;
   const lugar = document.getElementById("lugar-aviso").value.trim();
   const enlace = document.getElementById("enlace-aviso").value.trim();
   const cuerpo = document.getElementById("cuerpo-aviso").value.trim();
@@ -92,7 +104,7 @@ function actualizarAlertaYVistaPrevia() {
   }
 
   const previewEl = document.getElementById("vista-previa-texto");
-  if (!titulo && !cuerpo && !fecha && !lugar && !enlace) {
+  if (!titulo && !cuerpo && !fecha && !lugar && !enlace && !hora) {
     previewEl.textContent = "Completa los campos del formulario para visualizar el texto estandarizado con fecha, lugar y enlace.";
     return;
   }
@@ -100,16 +112,17 @@ function actualizarAlertaYVistaPrevia() {
   const encabezado = titulo ? `${titulo.toUpperCase()}` : "AVISO INSTITUCIONAL";
   const textoBase = cuerpo || "Detalle del aviso institucional.";
   const lineaFecha = fecha ? `Fecha: ${fecha}` : "Fecha: por definir";
+  const lineaHora = hora ? ` a las ${hora} h (publicación programada)` : "";
   const lineaLugar = lugar ? `Lugar: ${lugar}` : "Lugar: por definir";
   const lineaEnlace = enlace ? `Enlace: ${enlace}` : "Enlace: no especificado";
 
   previewEl.textContent = `${encabezado}
 ${textoBase}
-${lineaFecha} | ${lineaLugar} | ${lineaEnlace}`;
+${lineaFecha}${lineaHora} | ${lineaLugar} | ${lineaEnlace}`;
 }
 
 function limpiarErrores() {
-  ["err-area", "err-titulo", "err-fecha", "err-lugar", "err-enlace", "err-cuerpo", "err-anticipacion"].forEach((id) => {
+  ["err-area", "err-titulo", "err-fecha", "err-hora", "err-lugar", "err-enlace", "err-cuerpo", "err-anticipacion"].forEach((id) => {
     document.getElementById(id).textContent = "";
   });
 }
@@ -122,6 +135,7 @@ function validarFormulario() {
   const tipo = document.getElementById("tipo-aviso").value;
   const titulo = document.getElementById("titulo-aviso").value.trim();
   const fecha = document.getElementById("fecha-evento").value;
+  const hora = document.getElementById("hora-publicacion").value;
   const lugar = document.getElementById("lugar-aviso").value.trim();
   const enlace = document.getElementById("enlace-aviso").value.trim();
   const cuerpo = document.getElementById("cuerpo-aviso").value.trim();
@@ -139,6 +153,10 @@ function validarFormulario() {
     document.getElementById("err-fecha").textContent = "Selecciona la fecha del evento o límite.";
     valido = false;
   }
+  if (!hora) {
+    document.getElementById("err-hora").textContent = "Indica la hora de publicación programada (RF-04).";
+    valido = false;
+  }
   if (!lugar) {
     document.getElementById("err-lugar").textContent = "Indica el lugar o modalidad.";
     valido = false;
@@ -153,7 +171,10 @@ function validarFormulario() {
   }
 
   const dias = calcAnticipacionDias(fecha);
-  if (tipo === "Normal" && dias !== null && dias < 3 && !confirmado) {
+  if (dias !== null && dias < 0) {
+    document.getElementById("err-fecha").textContent = "La fecha ya pasó; elige hoy o una fecha futura.";
+    valido = false;
+  } else if (tipo === "Normal" && dias !== null && dias < 3 && !confirmado) {
     document.getElementById("err-anticipacion").textContent = "Confirma la casilla de poca anticipación (< 3 días) para enviar.";
     valido = false;
   }
@@ -168,6 +189,10 @@ function generarFolio() {
 
 function renderPendientes() {
   const cont = document.getElementById("lista-pendientes");
+  if (!ES_DIFUSION) {
+    cont.innerHTML = '<p class="muted" role="alert">Acceso restringido: solo el rol Difusión puede revisar, aprobar o rechazar avisos (RN-01). Tu rol actual es ' + escapeHtml(SESION.rol || "desconocido") + ".</p>";
+    return;
+  }
   const pendientes = avisos.filter((a) => a.estado === "En revisión");
 
   if (pendientes.length === 0) {
@@ -178,24 +203,24 @@ function renderPendientes() {
   cont.innerHTML = pendientes
     .map(
       (item) => `
-      <article class="review-card" data-folio="${item.folio}">
+      <article class="review-card" data-folio="${escapeHtml(item.folio)}">
         <div class="review-top">
-          <strong>Folio ${item.folio} · ${item.area}</strong>
-          <span class="status-pill status-revision">${item.estado}</span>
+          <strong>Folio ${escapeHtml(item.folio)} · ${escapeHtml(item.area)}</strong>
+          <span class="status-pill status-revision">${escapeHtml(item.estado)}</span>
         </div>
         <p><strong>Título:</strong> ${escapeHtml(item.titulo)}</p>
-        <p><strong>Fecha evento:</strong> ${escapeHtml(item.fecha)} | <strong>Lugar:</strong> ${escapeHtml(item.lugar)}</p>
+        <p><strong>Fecha evento:</strong> ${escapeHtml(item.fecha)}${item.hora ? " " + escapeHtml(item.hora) + " h" : ""} | <strong>Lugar:</strong> ${escapeHtml(item.lugar)}</p>
         <div class="field-group">
-          <label for="edit-cuerpo-${item.folio}">Texto a publicar (editable por Difusión · RF-03 / RF-05)</label>
-          <textarea id="edit-cuerpo-${item.folio}" rows="3">${escapeHtml(item.cuerpo)}</textarea>
+          <label for="edit-cuerpo-${escapeHtml(item.folio)}">Texto a publicar (editable por Difusión · RF-03 / RF-05)</label>
+          <textarea id="edit-cuerpo-${escapeHtml(item.folio)}" rows="3">${escapeHtml(item.cuerpo)}</textarea>
         </div>
         <div class="field-group">
-          <label for="motivo-rechazo-${item.folio}">Motivo de rechazo (obligatorio solo si rechaza)</label>
-          <input type="text" id="motivo-rechazo-${item.folio}" placeholder="Ej. Especificar horario o corregir enlace" />
+          <label for="motivo-rechazo-${escapeHtml(item.folio)}">Motivo de rechazo (obligatorio solo si rechaza)</label>
+          <input type="text" id="motivo-rechazo-${escapeHtml(item.folio)}" placeholder="Ej. Especificar horario o corregir enlace" />
         </div>
         <div class="review-actions">
-          <button type="button" class="btn btn-approve" onclick="aprobarAviso('${item.folio}')">Aprobar y programar</button>
-          <button type="button" class="btn btn-reject" onclick="rechazarAviso('${item.folio}')">Rechazar con motivo</button>
+          <button type="button" class="btn btn-approve" data-accion="aprobar" data-folio="${escapeHtml(item.folio)}">Aprobar y programar</button>
+          <button type="button" class="btn btn-reject" data-accion="rechazar" data-folio="${escapeHtml(item.folio)}">Rechazar con motivo</button>
         </div>
       </article>
     `
@@ -204,6 +229,7 @@ function renderPendientes() {
 }
 
 function aprobarAviso(folio) {
+  if (!ES_DIFUSION) return;
   const txtArea = document.getElementById(`edit-cuerpo-${folio}`);
   const idx = avisos.findIndex((a) => a.folio === folio);
   if (idx === -1) return;
@@ -218,6 +244,7 @@ function aprobarAviso(folio) {
 }
 
 function rechazarAviso(folio) {
+  if (!ES_DIFUSION) return;
   const motivoInput = document.getElementById(`motivo-rechazo-${folio}`);
   const motivo = motivoInput ? motivoInput.value.trim() : "";
   if (!motivo) {
@@ -276,7 +303,7 @@ function renderSeguimiento() {
         <tr>
           <td><strong>${escapeHtml(a.folio)}</strong></td>
           <td><strong>${escapeHtml(a.titulo)}</strong><br /><small>${escapeHtml(a.area)}</small></td>
-          <td>${escapeHtml(a.fecha)}</td>
+          <td>${escapeHtml(a.fecha)}${a.hora ? "<br /><small>Publicación: " + escapeHtml(a.hora) + " h</small>" : ""}</td>
           <td>${escapeHtml(a.tipo)}</td>
           <td><span class="status-pill ${pillClass}">${escapeHtml(a.estado)}</span></td>
           <td>${escapeHtml(a.detalle)}</td>
@@ -291,7 +318,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function renderAll() {
@@ -317,12 +345,13 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 document.getElementById("btn-llenar-ejemplo").addEventListener("click", () => {
   const fechaFutura = new Date();
   fechaFutura.setDate(fechaFutura.getDate() + 5);
-  const isoFecha = fechaFutura.toISOString().split("T")[0];
+  const isoFecha = formatoFechaLocal(fechaFutura);
 
   document.getElementById("area-solicitante").value = "Subdirección de Planeación y Vinculación";
   document.getElementById("tipo-aviso").value = "Normal";
   document.getElementById("titulo-aviso").value = "Convocatoria de Residencias Profesionales Periodo 2027-1";
   document.getElementById("fecha-evento").value = isoFecha;
+  document.getElementById("hora-publicacion").value = "09:00";
   document.getElementById("lugar-aviso").value = "Departamento de Gestión Tecnológica y Vinculación";
   document.getElementById("enlace-aviso").value = "https://matehuala.tecnm.mx/residencias";
   document.getElementById("cuerpo-aviso").value =
@@ -338,6 +367,7 @@ document.getElementById("form-aviso").addEventListener("submit", (e) => {
   const tipo = document.getElementById("tipo-aviso").value;
   const titulo = document.getElementById("titulo-aviso").value.trim();
   const fecha = document.getElementById("fecha-evento").value;
+  const hora = document.getElementById("hora-publicacion").value;
   const lugar = document.getElementById("lugar-aviso").value.trim();
   const enlace = document.getElementById("enlace-aviso").value.trim();
   const cuerpo = document.getElementById("cuerpo-aviso").value.trim();
@@ -349,6 +379,7 @@ document.getElementById("form-aviso").addEventListener("submit", (e) => {
     tipo,
     titulo,
     fecha,
+    hora,
     lugar,
     enlace,
     cuerpo,
@@ -382,6 +413,22 @@ document.getElementById("btn-reset-demo").addEventListener("click", () => {
 
 document.getElementById("filtro-estado").addEventListener("change", renderSeguimiento);
 document.getElementById("filtro-busqueda").addEventListener("input", renderSeguimiento);
+
+document.getElementById("lista-pendientes").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-accion]");
+  if (!btn) return;
+  if (btn.dataset.accion === "aprobar") aprobarAviso(btn.dataset.folio);
+  if (btn.dataset.accion === "rechazar") rechazarAviso(btn.dataset.folio);
+});
+
+document.getElementById("fecha-evento").min = formatoFechaLocal(new Date());
+
+const etiquetaSesion = document.getElementById("sesion-actual");
+if (etiquetaSesion) etiquetaSesion.textContent = `${SESION.nombre || "—"} (${SESION.rol || "sin rol"})`;
+if (!ES_DIFUSION) {
+  const tabDif = document.getElementById("tab-difusion");
+  if (tabDif) tabDif.hidden = true;
+}
 
 actualizarAlertaYVistaPrevia();
 renderAll();

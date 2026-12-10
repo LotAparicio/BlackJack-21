@@ -1,17 +1,25 @@
-# BlackJack-21 · Gestión de Avisos Institucionales (TecNM Campus Matehuala)
+# Consultoría BlackJack-21 · Gestión de Avisos Institucionales (TecNM Campus Matehuala)
 
-Aplicación web en **HTML5 + CSS3 + JavaScript** con servidor local opcional en **Flask** (`app.py`), lista para publicarse directamente en **GitHub Pages** sin requerir descargas ni instalación de base de datos por parte del revisor.
+Prototipo web en **HTML5 + CSS3 + JavaScript** publicado en **GitHub Pages**. GitHub Pages solo sirve archivos estáticos (no ejecuta Python), por eso la versión publicada **no tiene servidor ni base de datos**. `app.py` es un servidor Flask local opcional que solo sirve esos mismos archivos.
 
-## ¿Dónde se guardan los datos?
-- **En el navegador (`localStorage`):** En la versión web HTML (`index.html` + `static/app.js`), los avisos creados, aprobados o rechazados durante la prueba se almacenan localmente en el `localStorage` del navegador del usuario que abre la página.
-- **Datos simulados (RNF-06 / RN-04):** Todo el catálogo inicial y las pruebas operan exclusivamente con datos ficticios y de prueba, sin almacenar datos personales reales de estudiantes.
-- **Persistencia en servidor (opcional con Flask):** Si ejecutas `python app.py` (`http://127.0.0.1:5000`), Flask sirve la interfaz HTML desde el servidor local.
+## Alcance real de esta versión
+- **Sin Flask + SQLite en producción:** no existen `auth.py`, `db.py`, contraseñas con hash ni tokens CSRF. Cualquier mención a ellos en documentos anteriores describe una arquitectura planeada, no construida.
+- **Inicio de sesión simulado:** los NIP están en el código de `login.html` y la sesión es una clave en `localStorage`. Es una simulación de interfaz para demostrar roles, **no seguridad real**.
+- **Roles en la interfaz:** solo el rol *Difusión* ve la Bandeja Difusión y puede aprobar/rechazar avisos (RN-01). Como el control corre en el navegador, no es una barrera de seguridad real.
+- **Almacenamiento por navegador (`localStorage`):** los avisos no se comparten entre equipos y se pierden si se borran los datos del sitio.
+- **Datos simulados (RNF-06 / RN-04):** solo datos ficticios, sin datos personales reales.
+
+## Cuentas de prueba (simuladas)
+Ver `login.html` (botones de acceso rápido): Solicitante, Difusión y Dirección.
 
 ## Uso rápido
-1. **En la nube (GitHub Pages):** Habilita GitHub Pages en la rama `main` (`/` root) y abre la URL `https://lotaparicio.github.io/BlackJack-21/`.
-2. **En local con Python/Flask:**
+1. **En la nube:** `https://lotaparicio.github.io/BlackJack-21/`
+2. **En local (opcional):**
    ```bash
    pip install -r requirements.txt
    python app.py
    ```
-   Luego abre `http://127.0.0.1:5000`.
+   Abre `http://127.0.0.1:5000`.
+
+## Pendientes conocidos
+CP-13 a CP-15 (roles en servidor, CSRF, SQLite) no aplican a esta versión; prueba SUS con ≥ 5 usuarios; RF-08/RF-09 parciales.
