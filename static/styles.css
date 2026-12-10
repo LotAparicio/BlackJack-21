@@ -514,3 +514,34 @@ a.btn:focus {
 .footer-inner p {
   margin: 0;
 }
+
+.brand-logo-consultora {
+  height: 58px;
+  width: auto;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  flex: 0 0 auto;
+}
+
+.cal-item {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.cal-item time {
+  font-weight: 700;
+  color: var(--primary);
+  min-width: 190px;
+}
+
+@media (max-width: 560px) {
+  .brand-lockup { flex-wrap: wrap; }
+  .brand-logo-consultora { height: 44px; }
+  .cal-item { flex-direction: column; gap: 2px; }
+  .cal-item time { min-width: 0; }
+}

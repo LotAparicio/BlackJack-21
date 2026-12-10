@@ -22,4 +22,4 @@ Ver `login.html` (botones de acceso rápido): Solicitante, Difusión y Direcció
    Abre `http://127.0.0.1:5000`.
 
 ## Pendientes conocidos
-CP-13 a CP-15 (roles en servidor, CSRF, SQLite) no aplican a esta versión; prueba SUS con ≥ 5 usuarios; RF-08/RF-09 parciales.
+CP-14 (CSRF) no aplica a esta versión estática; falta la prueba SUS con ≥ 5 usuarios. Las métricas de alcance e interacciones (RF-09) son simuladas.

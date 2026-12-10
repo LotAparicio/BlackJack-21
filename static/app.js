@@ -10,6 +10,8 @@ const DEFAULT_AVISOS = [
     lugar: "Auditorio del Tecnológico de Matehuala",
     enlace: "https://matehuala.tecnm.mx/becas-jef",
     cuerpo: "Se convoca a estudiantes interesados a la sesión informativa. Fecha: 2026-11-26 | Lugar: Auditorio del Tecnológico de Matehuala | Enlace: https://matehuala.tecnm.mx/becas-jef",
+    alcance: 420,
+    interacciones: 58,
     estado: "Publicado / Programado",
     detalle: "Programado para difusión en canal de prueba (RN-04)."
   },
@@ -34,10 +36,35 @@ const DEFAULT_AVISOS = [
     lugar: "Plantel TecNM Campus Matehuala",
     enlace: "https://matehuala.tecnm.mx/comunicados",
     cuerpo: "Comunicado oficial registrado con prioridad alta (RN-03). Fecha: 2026-11-21 | Lugar: Plantel TecNM Campus Matehuala | Enlace: https://matehuala.tecnm.mx/comunicados",
+    alcance: 1280,
+    interacciones: 204,
     estado: "Publicado / Programado",
     detalle: "Registrado directamente sin bloqueo de aprobación previa (RF-07 / RN-03)."
   }
 ];
+
+// RF-09: métricas simuladas (RN-04). Determinísticas a partir del folio.
+function metricasSimuladas(aviso) {
+  if (aviso.estado !== "Publicado / Programado") return null;
+  if (typeof aviso.alcance === "number" && typeof aviso.interacciones === "number") {
+    return { alcance: aviso.alcance, interacciones: aviso.interacciones };
+  }
+  let h = 0;
+  for (const ch of String(aviso.folio)) h = (h * 31 + ch.charCodeAt(0)) % 100000;
+  const alcance = 200 + (h % 1100);
+  const interacciones = Math.round(alcance * (0.08 + (h % 9) / 100));
+  return { alcance, interacciones };
+}
+
+function mesDe(fecha) {
+  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const [y, m] = String(fecha).split("-").map(Number);
+  return `${meses[(m || 1) - 1]} ${y}`;
+}
+
+function fechaHoraTexto(a) {
+  return `${a.fecha}${a.hora ? " " + a.hora + " h" : ""}`;
+}
 
 function loadAvisos() {
   try {
@@ -278,6 +305,9 @@ function renderSeguimiento() {
     <div class="metric-tile"><strong>${rechazados}</strong><span>Rechazados</span></div>
   `;
 
+  renderCalendario();
+  renderReporteMensual();
+
   const filtrados = avisos.filter((a) => {
     const matchEstado = estadoFiltro === "Todos" || a.estado === estadoFiltro;
     const matchTexto =
@@ -290,7 +320,7 @@ function renderSeguimiento() {
 
   const tbody = document.getElementById("tabla-avisos-body");
   if (filtrados.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6">Sin registros que coincidan con el filtro seleccionado.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7">Sin registros que coincidan con el filtro seleccionado.</td></tr>';
     return;
   }
 
@@ -306,10 +336,57 @@ function renderSeguimiento() {
           <td>${escapeHtml(a.fecha)}${a.hora ? "<br /><small>Publicación: " + escapeHtml(a.hora) + " h</small>" : ""}</td>
           <td>${escapeHtml(a.tipo)}</td>
           <td><span class="status-pill ${pillClass}">${escapeHtml(a.estado)}</span></td>
+          <td>${(() => { const m = metricasSimuladas(a); return m ? `${m.alcance} / ${m.interacciones}` : "—"; })()}</td>
           <td>${escapeHtml(a.detalle)}</td>
         </tr>
       `;
     })
+    .join("");
+}
+
+function renderCalendario() {
+  const cont = document.getElementById("calendario-avisos");
+  const lista = avisos
+    .filter((a) => a.estado === "Publicado / Programado")
+    .slice()
+    .sort((x, y) => fechaHoraTexto(x).localeCompare(fechaHoraTexto(y)));
+  if (lista.length === 0) {
+    cont.innerHTML = '<p class="muted">No hay avisos publicados o programados.</p>';
+    return;
+  }
+  cont.innerHTML = lista
+    .map(
+      (a) => `<div class="cal-item"><time datetime="${escapeHtml(a.fecha)}">${escapeHtml(fechaHoraTexto(a))}</time><span><strong>${escapeHtml(a.folio)}</strong> · ${escapeHtml(a.titulo)} <small>(${escapeHtml(a.area)})</small></span></div>`
+    )
+    .join("");
+}
+
+function renderReporteMensual() {
+  const tbody = document.getElementById("reporte-mensual-body");
+  const meses = new Map();
+  avisos.forEach((a) => {
+    const clave = String(a.fecha).slice(0, 7);
+    if (!meses.has(clave)) meses.set(clave, { etiqueta: mesDe(a.fecha), total: 0, pub: 0, rev: 0, rech: 0, alc: 0, inter: 0 });
+    const m = meses.get(clave);
+    m.total += 1;
+    if (a.estado === "Publicado / Programado") m.pub += 1;
+    if (a.estado === "En revisión") m.rev += 1;
+    if (a.estado === "Rechazado") m.rech += 1;
+    const met = metricasSimuladas(a);
+    if (met) {
+      m.alc += met.alcance;
+      m.inter += met.interacciones;
+    }
+  });
+  const filas = [...meses.entries()].sort((x, y) => x[0].localeCompare(y[0]));
+  if (filas.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7">Sin avisos para reportar.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filas
+    .map(
+      ([, m]) => `<tr><td>${escapeHtml(m.etiqueta)}</td><td>${m.total}</td><td>${m.pub}</td><td>${m.rev}</td><td>${m.rech}</td><td>${m.alc}</td><td>${m.inter}</td></tr>`
+    )
     .join("");
 }
 
